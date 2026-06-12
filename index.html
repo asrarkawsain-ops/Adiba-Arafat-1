@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>A Special Invitation</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Montserrat:wght@200;300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --cream:       #F7F1E8;
+      --cream-mid:   #EDE3D3;
+      --parchment:   #F2EAD8;
+      --sage:        #3D5C35;
+      --sage-light:  #5A7D50;
+      --sage-pale:   #D6E4D0;
+      --blush:       #C4A090;
+      --blush-light: #EDD9D0;
+      --gold:        #B09050;
+      --gold-light:  #CAA96A;
+      --gold-pale:   #F0E4C8;
+      --charcoal:    #232220;
+      --ink:         #3A352F;
+      --muted:       #8A7D70;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--cream);
+      font-family: 'Cormorant Garamond', serif;
+      color: var(--ink);
+      overflow: hidden;
+    }
+
+    /* ══════════════════════════
+       PAGES
+    ══════════════════════════ */
+    .page {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 2rem 5rem; /* bottom padding clears progress bar */
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.75s cubic-bezier(.4,0,.2,1), transform 0.75s cubic-bezier(.4,0,.2,1);
+      transform: translateY(28px);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .page.active {
+      opacity: 1;
+      pointer-events: all;
+      transform: translateY(0);
+    }
+    .page.exit-up {
+      opacity: 0;
+      transform: translateY(-32px);
+    }
+
+    /* ══════════════════════════
+       GRAIN TEXTURE OVERLAY
+    ══════════════════════════ */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* ══════════════════════════
+       FLORAL CORNERS
+    ══════════════════════════ */
+    .floral {
+      position: fixed;
+      width: 260px; height: 260px;
+      opacity: 0.13;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .floral.tl { top: -40px; left: -40px; }
+    .floral.tr { top: -40px; right: -40px; transform: scaleX(-1); }
+    .floral.bl { bottom: -40px; left: -40px; transform: scaleY(-1); }
+    .floral.br { bottom: -40px; right: -40px; transform: scale(-1); }
+
+    /* ══════════════════════════
+       PROGRESS TRACK — fixed at bottom, never overlaps content
+    ══════════════════════════ */
+    .progress-track {
+      position: fixed;
+      bottom: 0;
+      left: 0; right: 0;
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      z-index: 500;
+      background: linear-gradient(to top, rgba(247,241,232,0.97) 60%, transparent);
+      padding-bottom: 12px;
+    }
+    .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--blush-light);
+      border: 1px solid var(--blush);
+      transition: all 0.4s cubic-bezier(.4,0,.2,1);
+      cursor: pointer;
+    }
+    .dot.active {
+      background: var(--sage);
+      border-color: var(--sage);
+      width: 22px;
+      border-radius: 4px;
+    }
+    /* Dots on dark pages */
+    .page-dark + * .dot,
+    body.dark-page .dot { border-color: rgba(255,255,255,0.3); background: rgba(255,255,255,0.2); }
+
+    /* ══════════════════════════
+       NAV BUTTONS — left/right sides, vertically centered
+    ══════════════════════════ */
+    .nav-btn {
+      position: fixed;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 400;
+      width: 44px; height: 44px;
+      border-radius: 50%;
+      border: 1px solid rgba(176,144,80,0.35);
+      background: rgba(247,241,232,0.85);
+      backdrop-filter: blur(6px);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      font-size: 1rem;
+      color: var(--sage);
+      transition: all 0.3s ease;
+      box-shadow: 0 2px 16px rgba(0,0,0,0.06);
+    }
+    .nav-btn:hover { background: var(--sage); color: #fff; border-color: var(--sage); box-shadow: 0 4px 20px rgba(61,92,53,0.25); }
+    .nav-btn.left  { left: 1.2rem; }
+    .nav-btn.right { right: 1.2rem; }
+    .nav-btn.hidden { opacity: 0; pointer-events: none; }
+    .nav-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* ══════════════════════════
+       SHARED COMPONENTS
+    ══════════════════════════ */
+    .eyebrow {
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.6rem;
+      font-weight: 500;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: var(--blush);
+      margin-bottom: 1.2rem;
+    }
+
+    .ornament {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      margin: 1.4rem auto;
+      width: 75%;
+      max-width: 300px;
+    }
+    .ornament::before, .ornament::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--gold-light), transparent);
+    }
+    .ornament-icon {
+      font-size: 0.75rem;
+      color: var(--gold);
+      letter-spacing: 0.1em;
+    }
+
+    .btn {
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      padding: 0.9rem 2.8rem;
+      border: none;
+      cursor: pointer;
+      transition: all 0.35s ease;
+      position: relative;
+    }
+    .btn-sage {
+      background: var(--sage);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(61,92,53,0.2);
+    }
+    .btn-sage:hover { background: var(--sage-light); transform: translateY(-2px); box-shadow: 0 8px 28px rgba(61,92,53,0.3); }
+
+    .btn-outline {
+      background: transparent;
+      color: var(--sage);
+      border: 1px solid var(--sage);
+    }
+    .btn-outline:hover { background: var(--sage); color: #fff; }
+
+    .btn-gold {
+      background: linear-gradient(135deg, var(--gold) 0%, var(--gold-light) 100%);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(176,144,80,0.3);
+    }
+    .btn-gold:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(176,144,80,0.4); }
+
+    /* stagger anims */
+    .sa {
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity 0.7s ease, transform 0.7s ease;
+    }
+    .page.active .sa { opacity: 1; transform: none; }
+    .page.active .sa:nth-child(1)  { transition-delay: 0.05s; }
+    .page.active .sa:nth-child(2)  { transition-delay: 0.15s; }
+    .page.active .sa:nth-child(3)  { transition-delay: 0.25s; }
+    .page.active .sa:nth-child(4)  { transition-delay: 0.35s; }
+    .page.active .sa:nth-child(5)  { transition-delay: 0.45s; }
+    .page.active .sa:nth-child(6)  { transition-delay: 0.55s; }
+    .page.active .sa:nth-child(7)  { transition-delay: 0.65s; }
+    .page.active .sa:nth-child(8)  { transition-delay: 0.75s; }
+    .page.active .sa:nth-child(9)  { transition-delay: 0.85s; }
+
+    /* ══════════════════════════════════════════
+       PAGE 0 — LANDING
+    ══════════════════════════════════════════ */
+    #p0 { background: var(--cream); z-index: 10; }
+
+    .seal-outer {
+      width: 100px; height: 100px;
+      border-radius: 50%;
+      border: 1.5px solid var(--gold-light);
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 2rem;
+      animation: pulse 3.5s ease-in-out infinite;
+      position: relative;
+    }
+    .seal-outer::before {
+      content: '';
+      position: absolute;
+      inset: 8px;
+      border-radius: 50%;
+      border: 1px solid rgba(176,144,80,0.3);
+    }
+    @keyframes pulse {
+      0%,100% { box-shadow: 0 0 0 0 rgba(176,144,80,0.2); }
+      50%      { box-shadow: 0 0 0 16px rgba(176,144,80,0); }
+    }
+    .seal-inner {
+      font-family: 'Playfair Display', serif;
+      font-size: 2rem;
+      color: var(--gold);
+      line-height: 1;
+    }
+
+    .land-title {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2.2rem, 7vw, 3.6rem);
+      font-weight: 400;
+      line-height: 1.18;
+      color: var(--charcoal);
+      margin-bottom: 0.4rem;
+    }
+    .land-title em { color: var(--sage); font-style: italic; }
+
+    .land-sub {
+      font-size: 1.2rem;
+      font-style: italic;
+      color: var(--muted);
+      line-height: 1.65;
+      max-width: 360px;
+      margin-bottom: 2rem;
+    }
+
+    .land-hint {
+      font-size: 0.85rem;
+      font-style: italic;
+      color: var(--blush);
+      margin-top: 1.2rem;
+      letter-spacing: 0.08em;
+    }
+
+    /* ══════════════════════════════════════════
+       PAGE 1 — QURANIC AYAT  (cream, not sage)
+    ══════════════════════════════════════════ */
+    #p1 { background: var(--parchment); z-index: 9; }
+
+    .ayat-card {
+      background: #fff;
+      border: 1px solid var(--gold-pale);
+      max-width: 580px;
+      width: 100%;
+      padding: 2.5rem 2.5rem 2rem;
+      text-align: center;
+      position: relative;
+      box-shadow: 0 8px 48px rgba(0,0,0,0.06), 0 1px 0 rgba(176,144,80,0.15) inset;
+    }
+    .ayat-card::before, .ayat-card::after {
+      content: '';
+      position: absolute;
+      left: 1.2rem; right: 1.2rem;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--gold-light), transparent);
+    }
+    .ayat-card::before { top: 0.7rem; }
+    .ayat-card::after  { bottom: 0.7rem; }
+
+    .ayat-label {
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.58rem;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: var(--blush);
+      margin-bottom: 1.4rem;
+    }
+
+    .ayat-bismillah {
+      font-size: clamp(1.5rem, 4vw, 2rem);
+      color: var(--sage);
+      direction: rtl;
+      line-height: 1.9;
+      margin-bottom: 0.5rem;
+    }
+
+    .ayat-arabic {
+      font-size: clamp(1.3rem, 3.5vw, 1.8rem);
+      color: var(--charcoal);
+      direction: rtl;
+      line-height: 2.2;
+      margin-bottom: 1rem;
+      font-weight: 300;
+    }
+
+    .ayat-trans {
+      font-size: 1.1rem;
+      font-style: italic;
+      color: var(--muted);
+      line-height: 1.75;
+      margin-bottom: 0.3rem;
+    }
+    .ayat-ref {
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.62rem;
+      letter-spacing: 0.2em;
+      color: var(--gold);
+    }
+    .ayat-prose {
+      font-size: 1rem;
+      font-style: italic;
+      color: var(--muted);
+      line-height: 1.7;
+      margin-top: 1rem;
+    }
+
+    /* ══════════════════════════════════════════
+       PAGE 2 — COUPLE REVEAL
+    ══════════════════════════════════════════ */
+    #p2 { background: var(--cream); z-index: 8; }
+
+    .couple-wrap { text-align: center; max-width: 560px; }
+
+    .name-groom {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2.4rem, 7.5vw, 4.2rem);
+      font-style: italic;
+      font-weight: 400;
+      color: var(--sage);
+      line-height: 1.1;
+    }
+    .name-amp {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(1.6rem, 5vw, 2.8rem);
+      font-style: italic;
+      color: var(--gold);
+      display: block;
+      margin: 0.2rem 0;
+    }
+    .name-bride {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2.4rem, 7.5vw, 4.2rem);
+      font-style: italic;
+      font-weight: 400;
+      color: var(--charcoal);
+      line-height: 1.1;
+    }
+    .couple-note {
+      font-size: 1.15rem;
+      font-style: italic;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    /* ══════════════════════════════════════════
+       PAGE 3 — DATE & TIME
+    ══════════════════════════════════════════ */
+    #p3 { background: var(--cream-mid); z-index: 7; }
+
+    .date-wrap { text-align: center; max-width: 480px; }
+
+    .date-month {
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.75rem;
+      letter-spacing: 0.45em;
+      text-transform: uppercase;
+      color: var(--sage-light);
+      margin-bottom: 0.2rem;
+    }
+    .date-num {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(6rem, 20vw, 10rem);
+      font-weight: 700;
+      color: var(--sage);
+      line-height: 1;
+      position: relative;
+      display: inline-block;
+      padding: 0 1.8rem;
+    }
+    .date-num::before, .date-num::after {
+      content: '';
+      position: absolute;
+      top: 10%; bottom: 10%;
+      width: 2px;
+      background: linear-gradient(to bottom, transparent, var(--gold), transparent);
+    }
+    .date-num::before { left: 0; }
+    .date-num::after  { right: 0; }
+
+    .date-year {
+      font-family: 'Montserrat', sans-serif;
+      font-size: clamp(1rem, 3vw, 1.5rem);
+      font-weight: 200;
+      letter-spacing: 0.5em;
+      color: var(--ink);
+      margin-top: 0.2rem;
+    }
+
+    .date-pills {
+      display: flex;
+      gap: 1.5rem;
+      justify-content: center;
+      margin-top: 0.5rem;
+    }
+    .pill {
+      background: #fff;
+      border: 1px solid var(--gold-pale);
+      padding: 0.7rem 1.8rem;
+      text-align: center;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+    }
+    .pill-label {
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.55rem;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--blush);
+      margin-bottom: 0.25rem;
+    }
+    .pill-value {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.3rem;
+      color: var(--charcoal);
+    }
+
+    /* ══════════════════════════════════════════
+       PAGE 4 — LOCATION
+    ══════════════════════════════════════════ */
+    #p4 { background: var(--cream); z-index: 6; }
+
+    .location-wrap { text-align: center; max-width: 520px; }
+
+    .venue-name {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2rem, 6vw, 3rem);
+      font-weight: 600;
+      color: var(--sage);
+      line-height: 1.15;
+    }
+
+    .address-block {
+      background: #fff;
+      border-left: 3px solid var(--sage);
+      border-right: 1px solid var(--gold-pale);
+      border-top: 1px solid var(--gold-pale);
+      border-bottom: 1px solid var(--gold-pale);
+      padding: 1.4rem 2rem;
+      margin: 1.2rem 0;
+      text-align: left;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.05);
+    }
+    .address-line {
+      font-size: 1.15rem;
+      color: var(--ink);
+      line-height: 1.9;
+    }
+    .address-city {
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.62rem;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 0.6rem;
+    }
+
+    .map-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.65rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--sage);
+      text-decoration: none;
+      border-bottom: 1px solid var(--sage-pale);
+      padding-bottom: 2px;
+      transition: all 0.25s;
+    }
+    .map-link:hover { color: var(--gold); border-color: var(--gold-pale); }
+
+    /* ══════════════════════════════════════════
+       PAGE 5 — DUA / CLOSING
+    ══════════════════════════════════════════ */
+    #p5 { background: var(--parchment); z-index: 5; }
+
+    .dua-card {
+      background: linear-gradient(145deg, #fff 0%, #faf5ec 100%);
+      border: 1px solid var(--gold-pale);
+      max-width: 560px;
+      width: 100%;
+      padding: 2.5rem 2.5rem 2.2rem;
+      text-align: center;
+      box-shadow: 0 12px 60px rgba(0,0,0,0.07);
+      position: relative;
+    }
+    .dua-card::before {
+      content: '';
+      position: absolute;
+      inset: 8px;
+      border: 1px solid rgba(176,144,80,0.15);
+      pointer-events: none;
+    }
+
+    .dua-arabic {
+      font-size: clamp(1.5rem, 4vw, 2rem);
+      color: var(--sage);
+      direction: rtl;
+      line-height: 2.1;
+      margin-bottom: 0.5rem;
+    }
+    .dua-trans {
+      font-size: 1.1rem;
+      font-style: italic;
+      color: var(--muted);
+      line-height: 1.75;
+      margin-bottom: 0.3rem;
+    }
+    .dua-ref {
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.6rem;
+      letter-spacing: 0.2em;
+      color: var(--gold);
+      margin-bottom: 1.5rem;
+    }
+    .dua-prose {
+      font-size: 1.05rem;
+      font-style: italic;
+      color: var(--muted);
+      line-height: 1.8;
+      max-width: 400px;
+      margin: 0 auto 1.5rem;
+    }
+    .dua-names {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.6rem;
+      font-style: italic;
+      color: var(--sage);
+    }
+    .dua-jazak {
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.65rem;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--blush);
+      margin-top: 1.5rem;
+    }
+
+    /* ══════════════════════════
+       RESPONSIVE
+    ══════════════════════════ */
+    @media (max-width: 500px) {
+      .ayat-card, .dua-card { padding: 1.8rem 1.4rem 1.6rem; }
+      .address-block { padding: 1rem 1.2rem; }
+      .date-pills { gap: 0.8rem; }
+      .pill { padding: 0.6rem 1.2rem; }
+      .nav-btn { width: 36px; height: 36px; font-size: 0.85rem; }
+      .nav-btn.left  { left: 0.5rem; }
+      .nav-btn.right { right: 0.5rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .page, .sa, .btn { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── FLORAL CORNERS ── -->
+<svg class="floral tl" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <g fill="none" stroke="#3D5C35" stroke-width="1.2">
+    <circle cx="50" cy="50" r="28"/><circle cx="50" cy="50" r="16"/>
+    <circle cx="95" cy="35" r="20"/><circle cx="95" cy="35" r="11"/>
+    <circle cx="35" cy="95" r="22"/><circle cx="35" cy="95" r="13"/>
+    <circle cx="130" cy="60" r="15"/><circle cx="65" cy="130" r="15"/>
+    <circle cx="155" cy="85" r="10"/><circle cx="90" cy="155" r="10"/>
+    <line x1="50" y1="50" x2="95" y2="35"/>
+    <line x1="50" y1="50" x2="35" y2="95"/>
+    <line x1="95" y1="35" x2="130" y2="60"/>
+    <line x1="35" y1="95" x2="65" y2="130"/>
+    <line x1="130" y1="60" x2="155" y2="85"/>
+    <line x1="65" y1="130" x2="90" y2="155"/>
+    <path d="M45 22 Q60 10 75 22" stroke="#C4A090" stroke-width="1"/>
+    <path d="M22 45 Q10 60 22 75" stroke="#C4A090" stroke-width="1"/>
+    <path d="M70 10 Q92 0 100 22" stroke="#B09050" stroke-width="1"/>
+    <path d="M10 70 Q0 92 22 100" stroke="#B09050" stroke-width="1"/>
+  </g>
+</svg>
+<svg class="floral tr" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <g fill="none" stroke="#3D5C35" stroke-width="1.2">
+    <circle cx="50" cy="50" r="28"/><circle cx="50" cy="50" r="16"/>
+    <circle cx="95" cy="35" r="20"/><circle cx="95" cy="35" r="11"/>
+    <circle cx="35" cy="95" r="22"/><circle cx="35" cy="95" r="13"/>
+    <circle cx="130" cy="60" r="15"/><circle cx="65" cy="130" r="15"/>
+    <line x1="50" y1="50" x2="95" y2="35"/>
+    <line x1="50" y1="50" x2="35" y2="95"/>
+    <line x1="95" y1="35" x2="130" y2="60"/>
+    <line x1="35" y1="95" x2="65" y2="130"/>
+    <path d="M45 22 Q60 10 75 22" stroke="#C4A090" stroke-width="1"/>
+    <path d="M70 10 Q92 0 100 22" stroke="#B09050" stroke-width="1"/>
+  </g>
+</svg>
+<svg class="floral bl" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <g fill="none" stroke="#3D5C35" stroke-width="1.2">
+    <circle cx="50" cy="50" r="28"/><circle cx="50" cy="50" r="16"/>
+    <circle cx="95" cy="35" r="20"/><circle cx="35" cy="95" r="22"/>
+    <circle cx="130" cy="60" r="15"/><circle cx="65" cy="130" r="15"/>
+    <line x1="50" y1="50" x2="95" y2="35"/>
+    <line x1="50" y1="50" x2="35" y2="95"/>
+    <path d="M22 45 Q10 60 22 75" stroke="#C4A090" stroke-width="1"/>
+  </g>
+</svg>
+<svg class="floral br" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <g fill="none" stroke="#3D5C35" stroke-width="1.2">
+    <circle cx="50" cy="50" r="28"/><circle cx="50" cy="50" r="16"/>
+    <circle cx="95" cy="35" r="20"/><circle cx="35" cy="95" r="22"/>
+    <circle cx="130" cy="60" r="15"/>
+    <line x1="50" y1="50" x2="95" y2="35"/>
+    <line x1="50" y1="50" x2="35" y2="95"/>
+    <path d="M70 10 Q92 0 100 22" stroke="#B09050" stroke-width="1"/>
+  </g>
+</svg>
+
+<!-- ── NAV BUTTONS ── -->
+<button class="nav-btn left hidden" id="navBack" aria-label="Previous page">
+  <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+</button>
+<button class="nav-btn right hidden" id="navNext" aria-label="Next page">
+  <svg viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+</button>
+
+<!-- ── PROGRESS TRACK ── -->
+<div class="progress-track" id="progressTrack">
+  <div class="dot active" data-page="0"></div>
+  <div class="dot" data-page="1"></div>
+  <div class="dot" data-page="2"></div>
+  <div class="dot" data-page="3"></div>
+  <div class="dot" data-page="4"></div>
+  <div class="dot" data-page="5"></div>
+</div>
+
+<!-- ════════════════════════════════════
+     PAGE 0 — LANDING
+════════════════════════════════════ -->
+<section class="page active" id="p0">
+  <div style="display:flex;flex-direction:column;align-items:center;text-align:center;z-index:2;max-width:420px;">
+    <div class="seal-outer sa">
+      <span class="seal-inner">✦</span>
+    </div>
+    <p class="eyebrow sa">A private invitation</p>
+    <h1 class="land-title sa">
+      Something<br><em>beautiful</em><br>is about to unfold
+    </h1>
+    <div class="ornament sa"><span class="ornament-icon">✦ ✦ ✦</span></div>
+    <p class="land-sub sa">
+      Two souls. One destiny.<br>
+      A union blessed by the heavens.
+    </p>
+    <button class="btn btn-sage sa" onclick="goTo(1)">Open the Invitation</button>
+    <p class="land-hint sa">— something sacred waits inside —</p>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════
+     PAGE 1 — QURANIC AYAT
+════════════════════════════════════ -->
+<section class="page" id="p1">
+  <div class="ayat-card" style="z-index:2;">
+    <p class="ayat-label sa">In the Name of Allah, the Most Gracious</p>
+
+    <div class="ayat-bismillah sa">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
+
+    <div class="ornament sa"><span class="ornament-icon">✦</span></div>
+
+    <div class="ayat-arabic sa">وَجَعَلَ بَيْنَكُم مَّوَدَّةً وَرَحْمَةً</div>
+
+    <p class="ayat-trans sa">"And He placed between you affection and mercy."</p>
+    <p class="ayat-ref sa">— Surah Ar-Rum, 30:21</p>
+
+    <div class="ornament sa"><span class="ornament-icon">✦</span></div>
+
+    <p class="ayat-prose sa">
+      When two hearts are united under His blessing,<br>
+      the world bears witness to a miracle.
+    </p>
+
+    <div style="margin-top:1.8rem;" class="sa">
+      <button class="btn btn-sage" onclick="goTo(2)">Meet the Couple &rarr;</button>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════
+     PAGE 2 — COUPLE REVEAL
+════════════════════════════════════ -->
+<section class="page" id="p2">
+  <div class="couple-wrap" style="z-index:2;">
+    <p class="eyebrow sa">With hearts full of joy, we present</p>
+    <div class="ornament sa"><span class="ornament-icon">✦ ✦ ✦</span></div>
+    <div class="name-groom sa">Arafat Ul Hoque</div>
+    <span class="name-amp sa">&amp;</span>
+    <div class="name-bride sa">Adiba Anjum</div>
+    <div class="ornament sa"><span class="ornament-icon">✦ ✦ ✦</span></div>
+    <p class="couple-note sa">
+      You are cordially invited to witness<br>
+      and celebrate the wedding ceremony<br>of these two blessed souls
+    </p>
+    <button class="btn btn-sage sa" style="margin-top:1.8rem;" onclick="goTo(3)">The Blessed Date &rarr;</button>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════
+     PAGE 3 — DATE & TIME
+════════════════════════════════════ -->
+<section class="page" id="p3">
+  <div class="date-wrap" style="z-index:2;">
+    <p class="eyebrow sa">Mark Your Calendar</p>
+    <p class="date-month sa">June</p>
+    <div class="date-num sa">28</div>
+    <p class="date-year sa">2 · 0 · 2 · 6</p>
+    <div class="ornament sa"><span class="ornament-icon">✦</span></div>
+    <div class="date-pills sa">
+      <div class="pill">
+        <div class="pill-label">Day</div>
+        <div class="pill-value">Sunday</div>
+      </div>
+      <div class="pill">
+        <div class="pill-label">Time</div>
+        <div class="pill-value">07:30 PM</div>
+      </div>
+    </div>
+    <button class="btn btn-sage sa" style="margin-top:2rem;" onclick="goTo(4)">Find the Venue &rarr;</button>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════
+     PAGE 4 — LOCATION
+════════════════════════════════════ -->
+<section class="page" id="p4">
+  <div class="location-wrap" style="z-index:2;">
+    <p class="eyebrow sa">The Celebration Awaits</p>
+    <div class="ornament sa"><span class="ornament-icon">✦</span></div>
+    <div class="venue-name sa">Copper Chimney</div>
+    <div class="address-block sa">
+      <div class="address-line">
+        Ispahani Center, Level-7<br>
+        Holding No. 601, CDA Avenue<br>
+        Lalkhan Bazar
+      </div>
+      <div class="address-city">Chattogram, Bangladesh</div>
+    </div>
+    <a class="map-link sa"
+       href="https://maps.google.com/?q=Copper+Chimney+Ispahani+Center+Chattogram"
+       target="_blank" rel="noopener">
+      ↗ &nbsp;Open in Google Maps
+    </a>
+    <button class="btn btn-sage sa" style="margin-top:1.8rem;" onclick="goTo(5)">A Prayer for the Couple &rarr;</button>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════
+     PAGE 5 — DUA / CLOSING
+════════════════════════════════════ -->
+<section class="page" id="p5">
+  <div class="dua-card" style="z-index:2;">
+    <p class="ayat-label sa">A Prayer for the Newlyweds</p>
+
+    <div class="dua-arabic sa">بَارَكَ اللَّهُ لَكَ وَبَارَكَ عَلَيْكَ وَجَمَعَ بَيْنَكُمَا فِي خَيْرٍ</div>
+
+    <p class="dua-trans sa">"May Allah bless you, bestow His blessings upon you, and unite you both in goodness."</p>
+    <p class="dua-ref sa">— Prophet Muhammad ﷺ (Tirmidhi)</p>
+
+    <div class="ornament sa"><span class="ornament-icon">✦ ✦ ✦</span></div>
+
+    <p class="dua-prose sa">
+      We humbly ask for your heartfelt prayers<br>
+      as two lives become one.<br>
+      May their home be filled with laughter,<br>
+      mercy, and the light of faith.
+    </p>
+
+    <div class="dua-names sa">Arafat &amp; Adiba</div>
+
+    <div class="ornament sa"><span class="ornament-icon">✦</span></div>
+
+    <p class="dua-jazak sa">JazakAllah Khair &nbsp;·&nbsp; We look forward to your presence</p>
+  </div>
+</section>
+
+<script>
+  const PAGE_IDS = ['p0','p1','p2','p3','p4','p5'];
+  let current = 0;
+
+  const dots   = document.querySelectorAll('.dot');
+  const navB   = document.getElementById('navBack');
+  const navN   = document.getElementById('navNext');
+
+  function updateUI() {
+    dots.forEach((d,i) => d.classList.toggle('active', i === current));
+    // Back: hide on landing (0) and ayat (1); show from page 2 onward
+    navB.classList.toggle('hidden', current <= 1);
+    // Next: hide on landing (0) and last page
+    navN.classList.toggle('hidden', current === 0 || current === PAGE_IDS.length - 1);
+  }
+
+  function goTo(idx) {
+    if (idx === current || idx < 0 || idx >= PAGE_IDS.length) return;
+    const prev = document.getElementById(PAGE_IDS[current]);
+    prev.classList.remove('active');
+    prev.classList.add('exit-up');
+    setTimeout(() => prev.classList.remove('exit-up'), 750);
+
+    current = idx;
+    const next = document.getElementById(PAGE_IDS[current]);
+    next.classList.add('active');
+    updateUI();
+  }
+
+  navN.addEventListener('click', () => goTo(current + 1));
+  navB.addEventListener('click', () => goTo(current - 1));
+
+  // Dot click navigation (skip landing→ayat guard for dots 2–5)
+  dots.forEach(d => {
+    d.addEventListener('click', () => {
+      const idx = parseInt(d.dataset.page);
+      if (idx === 0) return; // can't click back to landing from dots
+      goTo(idx);
+    });
+  });
+
+  // Keyboard
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight') goTo(current + 1);
+    if (e.key === 'ArrowLeft')  goTo(current - 1);
+  });
+
+  // Swipe
+  let tx = 0;
+  document.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - tx;
+    if (Math.abs(dx) > 55) {
+      if (dx < 0) goTo(current + 1);
+      else        goTo(current - 1);
+    }
+  }, { passive: true });
+
+  updateUI();
+</script>
+</body>
+</html>
